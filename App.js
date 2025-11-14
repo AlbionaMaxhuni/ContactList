@@ -1,5 +1,5 @@
 import 'react-native-gesture-handler';
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   StyleSheet,
   Text,
@@ -16,10 +16,8 @@ import {
 import { Swipeable, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 
-/** INITIAL CONTACTS */
-const initialContacts = [
- 
-  {
+// --- Data iniciale ---
+const initialContacts = [ {
     "id": "1",
     "name": "Agnesa Maxhuni",
     "email": "agnesa.maxhuni@umib.net",
@@ -419,10 +417,8 @@ const initialContacts = [
     "avatar": "https://i.pravatar.cc/150?img=50",
     "address": "Rr. Azem Bejta 12, Pejë"
   }
-
 ];
 
-/** GROUP CONTACTS A–Z */
 function groupContacts(list) {
   const grouped = {};
   list.forEach((c) => {
@@ -449,24 +445,42 @@ export default function App() {
   const [newContact, setNewContact] = useState({ name: '', phone: '', email: '' });
   const sectionListRef = useRef(null);
 
+  const [modalAnim] = useState(new Animated.Value(0));
+  useEffect(() => {
+    if (modalEditVisible) {
+      Animated.timing(modalAnim, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.timing(modalAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [modalEditVisible]);
+
   const filteredContacts = contactList.filter((c) =>
     c.name.toLowerCase().includes(search.toLowerCase())
   );
   const sections = groupContacts(filteredContacts);
 
-  /** CALL */
   const handleCall = (phone) => {
     if (!phone) return;
-    Linking.openURL(`tel:${phone}`).catch(() => Alert.alert('Gabim', 'Nuk mund të hapë aplikacionin e thirrjeve.'));
+    Linking.openURL(`tel:${phone}`).catch(() =>
+      Alert.alert('Gabim', 'Nuk mund të hapë aplikacionin e thirrjeve.')
+    );
   };
 
-  /** EMAIL */
   const handleEmail = (email) => {
     if (!email) return;
-    Linking.openURL(`mailto:${email}`).catch(() => Alert.alert('Gabim', 'Nuk mund të hapë aplikacionin e postës.'));
+    Linking.openURL(`mailto:${email}`).catch(() =>
+      Alert.alert('Gabim', 'Nuk mund të hapë aplikacionin e postës.')
+    );
   };
 
-  /** DELETE */
   const handleDelete = (id) => {
     setContactList((prev) => prev.filter((c) => c.id !== id));
   };
@@ -482,20 +496,18 @@ export default function App() {
     );
   };
 
-  /** ADD NEW CONTACT */
   const handleAddContact = () => {
     if (!newContact.name || !newContact.phone) {
       Alert.alert('Gabim', 'Vendos emrin dhe numrin e telefonit.');
       return;
     }
     const avatarUrl = `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 70 + 1)}`;
-    const newItem = { ...newContact, avatar: avatarUrl, id: (Date.now()).toString() };
+    const newItem = { ...newContact, avatar: avatarUrl, id: Date.now().toString() };
     setContactList((prev) => [...prev, newItem]);
     setModalAddVisible(false);
     setNewContact({ name: '', phone: '', email: '' });
   };
 
-  /** EDIT CONTACT */
   const handleEditContact = () => {
     if (!currentContact.name || !currentContact.phone) {
       Alert.alert('Gabim', 'Vendos emrin dhe numrin e telefonit.');
@@ -508,7 +520,6 @@ export default function App() {
     setCurrentContact(null);
   };
 
-  /** SWIPE */
   const renderLeftActions = (item) => (
     <View style={styles.leftActions}>
       <TouchableOpacity
@@ -531,48 +542,41 @@ export default function App() {
     </View>
   );
 
-  /** ITEM RENDER */
-  const renderItem = ({ item }) => {
-    const animation = useRef(new Animated.Value(1)).current;
+  const renderItem = ({ item }) => (
+    <Swipeable
+      renderLeftActions={() => renderLeftActions(item)}
+      renderRightActions={() => renderRightActions(item)}
+      overshootLeft={false}
+      overshootRight={false}
+    >
+      <TouchableOpacity
+        style={styles.card}
+        activeOpacity={0.8}
+        onLongPress={() => {
+          setCurrentContact(item);
+          setModalEditVisible(true);
+        }}
+      >
+        <Image source={{ uri: item.avatar }} style={styles.avatar} />
+        <View style={styles.info}>
+          <Text style={styles.name}>{item.name}</Text>
+          <Text style={styles.phone}>{item.phone}</Text>
+          {item.email ? <Text style={styles.email}>{item.email}</Text> : null}
+        </View>
+      </TouchableOpacity>
+    </Swipeable>
+  );
 
-    return (
-      <Animated.View style={{ opacity: animation, transform: [{ scale: animation }] }}>
-        <Swipeable
-          renderLeftActions={() => renderLeftActions(item)}
-          renderRightActions={() => renderRightActions(item)}
-          overshootLeft={false}
-          overshootRight={false}
-        >
-          <TouchableOpacity
-            style={styles.card}
-            onPress={() => {
-              setCurrentContact(item);
-              setModalEditVisible(true);
-            }}
-          >
-            <Image source={{ uri: item.avatar }} style={styles.avatar} />
-            <View style={styles.info}>
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.phone}>{item.phone}</Text>
-              <Text style={styles.email}>{item.email}</Text>
-            </View>
-          </TouchableOpacity>
-        </Swipeable>
-      </Animated.View>
-    );
-  };
-
-  /** SCROLL TO SECTION */
   const scrollToSection = (letter) => {
-    const index = sections.findIndex((s) => s.title === letter);
-    if (index === -1 || !sectionListRef.current) return;
-
-    sectionListRef.current.scrollToLocation({
-      sectionIndex: index,
-      itemIndex: 0,
-      viewOffset: 50,
-      animated: true,
-    });
+    const sectionIndex = sections.findIndex((s) => s.title === letter);
+    if (sectionIndex !== -1 && sectionListRef.current) {
+      sectionListRef.current.scrollToLocation({
+        sectionIndex,
+        itemIndex: 0,
+        viewOffset: 0,
+        animated: true,
+      });
+    }
   };
 
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -580,7 +584,7 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <LinearGradient colors={['#4c669f', '#3b5998', '#192f6a']} style={styles.header}>
-        <Text style={styles.title}>📱 Lista e Kontakteve</Text>
+        <Text style={styles.title}>📱 Lista e Kontakteve ({filteredContacts.length})</Text>
       </LinearGradient>
 
       <View style={styles.searchContainer}>
@@ -630,16 +634,11 @@ export default function App() {
         </View>
       </View>
 
-      {/* MODAL ADD */}
-      <Modal
-        visible={modalAddVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setModalAddVisible(false)}
-      >
+      {/* Modal Shto Kontakt */}
+      <Modal visible={modalAddVisible} transparent animationType="slide" onRequestClose={() => setModalAddVisible(false)}>
         <View style={styles.modalContainer}>
           <View style={styles.modalContent}>
-            <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 12 }}>Shto Kontakt</Text>
+            <Text style={styles.modalTitle}>Shto Kontakt</Text>
             <TextInput
               style={styles.modalInput}
               value={newContact.name}
@@ -650,10 +649,7 @@ export default function App() {
               style={styles.modalInput}
               value={newContact.phone}
               keyboardType="phone-pad"
-              onChangeText={(text) => {
-                const filtered = text.replace(/[^0-9+]/g, '');
-                setNewContact({ ...newContact, phone: filtered });
-              }}
+              onChangeText={(text) => setNewContact({ ...newContact, phone: text.replace(/[^0-9+]/g, '') })}
               placeholder="Numri i telefonit"
             />
             <TextInput
@@ -674,16 +670,26 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* MODAL EDIT */}
-      <Modal
-        visible={modalEditVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setModalEditVisible(false)}
-      >
-        <View style={styles.modalContainer}>
+      {/* Modal Edit Kontakt */}
+      <Modal visible={modalEditVisible} transparent animationType="none" onRequestClose={() => setModalEditVisible(false)}>
+        <Animated.View
+          style={[
+            styles.modalContainer,
+            {
+              opacity: modalAnim,
+              transform: [
+                {
+                  translateY: modalAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [50, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
           <View style={styles.modalContent}>
-            <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 12 }}>Edit Contact</Text>
+            <Text style={styles.modalTitle}>Edit Contact</Text>
             <TextInput
               style={styles.modalInput}
               value={currentContact?.name}
@@ -694,10 +700,7 @@ export default function App() {
               style={styles.modalInput}
               value={currentContact?.phone}
               keyboardType="phone-pad"
-              onChangeText={(text) => {
-                const filtered = text.replace(/[^0-9+]/g, '');
-                setCurrentContact({ ...currentContact, phone: filtered });
-              }}
+              onChangeText={(text) => setCurrentContact({ ...currentContact, phone: text.replace(/[^0-9+]/g, '') })}
               placeholder="Numri i telefonit"
             />
             <TextInput
@@ -715,7 +718,7 @@ export default function App() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </Animated.View>
       </Modal>
     </GestureHandlerRootView>
   );
@@ -727,48 +730,37 @@ const styles = StyleSheet.create({
   searchContainer: { flexDirection: 'row', margin: 10, alignItems: 'center', paddingHorizontal: 8 },
   search: { flex: 1, backgroundColor: '#f1f1f1', padding: 12, borderRadius: 16, color: '#000', fontSize: 15 },
   clearButton: { marginLeft: 10, backgroundColor: '#3b5998', padding: 10, borderRadius: 50 },
-  addButton: { marginHorizontal: 12, marginBottom: 6, padding: 10, borderRadius: 16, backgroundColor: '#4CAF50', alignItems: 'center' },
+  addButton: { marginHorizontal: 12, marginBottom: 6, padding: 12, borderRadius: 16, backgroundColor: '#4CAF50', alignItems: 'center' },
 
   card: {
     flexDirection: 'row',
-    padding: 14,
+    padding: 16,
     backgroundColor: '#fff',
     marginHorizontal: 10,
     marginVertical: 6,
     borderRadius: 12,
     alignItems: 'center',
-    elevation: 3,
+    elevation: 6,
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    shadowOpacity: 0.15,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 6,
   },
-  avatar: { width: 52, height: 52, borderRadius: 26, marginRight: 14 },
+  avatar: { width: 56, height: 56, borderRadius: 28, marginRight: 14 },
   info: { flex: 1 },
   name: { fontSize: 16, fontWeight: '700', color: '#222' },
   phone: { color: '#555', marginTop: 2 },
   email: { color: '#666', marginTop: 2, fontSize: 13 },
 
-  sectionHeader: { backgroundColor: '#f7f7f7', paddingVertical: 6, paddingHorizontal: 16 },
+  sectionHeader: { backgroundColor: '#e0e0e0', paddingVertical: 6, paddingHorizontal: 16 },
   sectionHeaderText: { fontWeight: '700', fontSize: 14, color: '#444' },
 
   rightActions: { flexDirection: 'row', alignItems: 'center', marginVertical: 6, paddingRight: 6 },
-  leftActions: { justifyContent: 'center', alignItems: 'center', marginVertical: 6, paddingLeft: 6 },
+  leftActions: { flexDirection: 'row', alignItems: 'center', marginVertical: 6, paddingLeft: 6 },
 
   circleButton: { backgroundColor: '#3b5998', width: 48, height: 48, borderRadius: 24, marginHorizontal: 6, justifyContent: 'center', alignItems: 'center' },
-  circleButtonDelete: {
-    backgroundColor: '#ff3b30',
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
-    elevation: 4,
-  },
+  circleButtonDelete: { backgroundColor: '#ff3b30', width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center' },
+
   actionText: { color: '#fff', fontSize: 18 },
 
   sidebar: { position: 'absolute', right: 6, top: 100, bottom: 30, justifyContent: 'center', alignItems: 'center', width: 26, paddingVertical: 6 },
@@ -776,6 +768,7 @@ const styles = StyleSheet.create({
 
   modalContainer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
   modalContent: { width: '85%', backgroundColor: '#fff', borderRadius: 12, padding: 20 },
+  modalTitle: { fontSize: 18, fontWeight: '700', marginBottom: 12 },
   modalInput: { borderWidth: 1, borderColor: '#ccc', padding: 10, marginVertical: 8, borderRadius: 8 },
   modalButton: { backgroundColor: '#888', padding: 12, borderRadius: 8, flex: 1, alignItems: 'center', marginHorizontal: 5 },
 });
